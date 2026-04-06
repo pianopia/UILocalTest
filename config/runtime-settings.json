@@ -1,0 +1,21 @@
+{
+  "defaultEnvironment": "local",
+  "ollama": {
+    "baseUrl": "http://127.0.0.1:11434",
+    "timeoutMs": 45000
+  },
+  "environments": {
+    "local": {
+      "baseURL": "https://example.com",
+      "ollamaModel": "qwen3.5:9b"
+    },
+    "staging": {
+      "baseURL": "https://example.com",
+      "ollamaModel": "qwen3.5:9b"
+    },
+    "production": {
+      "baseURL": "https://example.com",
+      "ollamaModel": "qwen3.5:9b"
+    }
+  }
+}

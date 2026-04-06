@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>UI Test Console</title>
+    <style>
+      :root {
+        --bg: #f3f6ff;
+        --fg: #1f2937;
+        --card: #ffffff;
+        --line: #d6dceb;
+        --accent: #0f766e;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--fg);
+        font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+        background: radial-gradient(circle at 15% 0%, #d9f2eb 0%, var(--bg) 48%);
+      }
+
+      main {
+        max-width: 1060px;
+        margin: 0 auto;
+        padding: 20px 14px 42px;
+      }
+
+      h1 {
+        margin: 0 0 14px;
+      }
+
+      h2 {
+        margin: 0 0 12px;
+        font-size: 18px;
+      }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px;
+        margin-bottom: 14px;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+
+      label {
+        font-weight: 600;
+      }
+
+      input,
+      select,
+      textarea,
+      button {
+        font: inherit;
+      }
+
+      input,
+      select,
+      textarea {
+        width: 100%;
+        border: 1px solid #bec8de;
+        border-radius: 8px;
+        padding: 8px 10px;
+        background: #fff;
+      }
+
+      textarea {
+        min-height: 90px;
+        resize: vertical;
+      }
+
+      textarea[readonly] {
+        background: #f9fbff;
+      }
+
+      .hint {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: #4b5563;
+      }
+
+      button {
+        border: 1px solid transparent;
+        background: var(--accent);
+        color: white;
+        border-radius: 8px;
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+
+      button.secondary {
+        background: white;
+        color: #0b4f49;
+        border-color: #9fd4ca;
+      }
+
+      button.danger {
+        background: #fff;
+        color: #991b1b;
+        border-color: #ef9a9a;
+      }
+
+      .button-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .status {
+        min-height: 22px;
+        margin: 8px 0 0;
+      }
+
+      .status.error {
+        color: #b91c1c;
+      }
+
+      .status.success {
+        color: #047857;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      th,
+      td {
+        border-bottom: 1px solid #e7ebf4;
+        padding: 8px 6px;
+      }
+
+      th {
+        text-align: left;
+        font-size: 13px;
+        color: #4b5563;
+      }
+
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      }
+
+      pre {
+        margin: 0;
+        border: 1px solid #dbe3f4;
+        border-radius: 8px;
+        background: #f9fbff;
+        padding: 10px;
+        max-height: 320px;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      a.inline-link {
+        color: #115e59;
+      }
+
+      @media (max-width: 720px) {
+        .row {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>UI Test Console</h1>
+
+      <section class="card">
+        <h2>実行コンソール</h2>
+        <div class="row">
+          <label>ランタイム状態</label>
+          <div class="mono" id="runtimeSummary">読み込み中...</div>
+        </div>
+        <div class="row">
+          <label for="runTargetPage">確認URL</label>
+          <div>
+            <input id="runTargetPage" type="text" value="/" placeholder="https://example.com/pricing" />
+            <p class="hint">通常は `https://` から始まるURLを入力してください。相対パス指定も可能です。</p>
+          </div>
+        </div>
+        <div class="row">
+          <label for="runInstructionText">テスト指示</label>
+          <div>
+            <textarea
+              id="runInstructionText"
+              placeholder="例:&#10;ログインボタンが見つかること&#10;料金ページへの導線があること&#10;重大エラー文言が表示されないこと"
+            ></textarea>
+            <p class="hint">確認したい内容を自由に入力してください。</p>
+          </div>
+        </div>
+        <div class="button-row">
+          <button id="runBtn" type="button">自律テストを実行</button>
+          <button id="runtimeRefreshBtn" class="secondary" type="button">状態更新</button>
+          <a id="reportLink" class="inline-link" href="/artifacts/report/html/index.html" target="_blank"
+            >HTMLレポートを開く</a
+          >
+        </div>
+        <p class="status" id="runStatus"></p>
+      </section>
+
+      <section class="card">
+        <h2>実行ログ</h2>
+        <pre id="runLog" class="mono">(実行ログはここに表示されます)</pre>
+      </section>
+    </main>
+
+    <script>
+      const DEFAULT_RUN_BUTTON_LABEL = "自律テストを実行";
+      const DEFAULT_REPORT_LINK_LABEL = "HTMLレポートを開く";
+
+      const runTargetPageEl = document.getElementById("runTargetPage");
+      const runInstructionTextEl = document.getElementById("runInstructionText");
+      const runBtn = document.getElementById("runBtn");
+      const runtimeRefreshBtn = document.getElementById("runtimeRefreshBtn");
+      const runtimeSummaryEl = document.getElementById("runtimeSummary");
+      const runStatusEl = document.getElementById("runStatus");
+      const runLogEl = document.getElementById("runLog");
+      const reportLinkEl = document.getElementById("reportLink");
+
+      let runtimeTimer = null;
+      let runPollTimer = null;
+      let settingsCache = null;
+
+      function setStatus(element, message, type) {
+        element.textContent = message || "";
+        element.className = "status" + (type ? ` ${type}` : "");
+      }
+
+      function setRunButtonState(isRunning) {
+        runBtn.disabled = isRunning;
+        runBtn.textContent = isRunning ? "実行中..." : DEFAULT_RUN_BUTTON_LABEL;
+      }
+
+      async function fetchJson(url, options) {
+        const response = await fetch(url, options);
+        const json = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(json.error || `Request failed: ${response.status}`);
+        }
+        return json;
+      }
+
+      function normalizePageTarget(input) {
+        const raw = String(input || "").trim();
+        if (!raw) {
+          return "/";
+        }
+
+        if (/^https?:\/\//i.test(raw)) {
+          try {
+            return new URL(raw).toString();
+          } catch {
+            return "/";
+          }
+        }
+
+        if (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/.*)?$/.test(raw)) {
+          try {
+            return new URL(`https://${raw}`).toString();
+          } catch {
+            // Fall through to path handling.
+          }
+        }
+
+        return raw.startsWith("/") ? raw : `/${raw}`;
+      }
+
+      function resolveEnvironment() {
+        if (!settingsCache || !settingsCache.environments) {
+          return "";
+        }
+
+        const names = Object.keys(settingsCache.environments);
+        if (names.length === 0) {
+          return "";
+        }
+
+        if (settingsCache.defaultEnvironment && names.includes(settingsCache.defaultEnvironment)) {
+          return settingsCache.defaultEnvironment;
+        }
+
+        return names[0];
+      }
+
+      function getDefaultEnvironmentBaseUrl() {
+        const env = resolveEnvironment();
+        if (!env) {
+          return "";
+        }
+        return String(settingsCache.environments?.[env]?.baseURL || "").trim();
+      }
+
+      function renderRuntime(runtime) {
+        const ollama = runtime.ollama || {};
+        const env = resolveEnvironment();
+        const summary = [
+          env ? `env=${env}` : "",
+          `Ollama: ${ollama.ready ? "READY" : "NOT READY"}`,
+          `managedByApp: ${ollama.managedByApp ? "yes" : "no"}`,
+          `pid: ${ollama.pid || "-"}`
+        ]
+          .filter(Boolean)
+          .join(" | ");
+
+        runtimeSummaryEl.textContent = summary;
+
+        const activeRun = runtime.runningAgentRun || runtime.runningRun || runtime.latestAgentRun || runtime.latestRun;
+        const isRunning = Boolean(runtime.runningAgentRun || runtime.runningRun);
+
+        if (isRunning && !runPollTimer) {
+          const targetId = runtime.runningAgentRun?.id || runtime.runningRun?.id;
+          const targetMode = runtime.runningAgentRun ? "agent" : "normal";
+          startRunPolling(targetId, targetMode);
+        }
+
+        setRunButtonState(isRunning);
+
+        if (activeRun) {
+          renderRun(activeRun);
+        }
+      }
+
+      function renderRun(run) {
+        const modeLabel = run.mode === "agent" ? "agent" : "normal";
+        const statusText = [
+          `mode=${modeLabel}`,
+          `runId=${run.id}`,
+          `status=${run.status}`,
+          `env=${run.environment}`,
+          (run.pageTarget || run.pagePath) ? `target=${run.pageTarget || run.pagePath}` : "",
+          run.exitCode === null || run.exitCode === undefined ? "" : `exitCode=${run.exitCode}`,
+          run.startedAt ? `started=${run.startedAt}` : "",
+          run.endedAt ? `ended=${run.endedAt}` : ""
+        ]
+          .filter(Boolean)
+          .join(" | ");
+
+        runStatusEl.textContent = statusText;
+        runLogEl.textContent = run.logText || "(ログなし)";
+        if (run.mode === "agent") {
+          reportLinkEl.href = run.summaryPath || "/artifacts/report/html/index.html";
+          reportLinkEl.textContent = "実行サマリー(JSON)を開く";
+        } else {
+          reportLinkEl.href = run.reportPath || "/artifacts/report/html/index.html";
+          reportLinkEl.textContent = DEFAULT_REPORT_LINK_LABEL;
+        }
+      }
+
+      function startRunPolling(runId, mode = "agent") {
+        if (runPollTimer) {
+          clearInterval(runPollTimer);
+          runPollTimer = null;
+        }
+
+        const runEndpoint = mode === "agent" ? "/api/agent-runs/" : "/api/test-runs/";
+
+        runPollTimer = setInterval(async () => {
+          try {
+            const run = await fetchJson(`${runEndpoint}${runId}`);
+            renderRun(run);
+            if (run.status !== "running") {
+              clearInterval(runPollTimer);
+              runPollTimer = null;
+              setRunButtonState(false);
+              loadRuntime();
+            }
+          } catch (error) {
+            setStatus(runStatusEl, error.message || String(error), "error");
+          }
+        }, 1500);
+      }
+
+      async function loadSettingsForRun() {
+        settingsCache = await fetchJson("/api/settings");
+
+        const baseUrl = getDefaultEnvironmentBaseUrl();
+        const currentTarget = String(runTargetPageEl.value || "").trim();
+        if (baseUrl && (!currentTarget || currentTarget === "/")) {
+          runTargetPageEl.value = baseUrl;
+        }
+      }
+
+      async function loadRuntime() {
+        try {
+          const runtime = await fetchJson("/api/runtime");
+          renderRuntime(runtime);
+        } catch (error) {
+          setStatus(runStatusEl, error.message || String(error), "error");
+        }
+      }
+
+      async function startRun() {
+        try {
+          setRunButtonState(true);
+          const environment = resolveEnvironment();
+          if (!environment) {
+            throw new Error("実行可能な環境設定が見つかりません。");
+          }
+
+          const pageTarget = normalizePageTarget(runTargetPageEl.value);
+          runTargetPageEl.value = pageTarget;
+
+          const instruction = String(runInstructionTextEl.value || "").trim();
+          if (!instruction) {
+            throw new Error("テスト指示を入力してください。");
+          }
+
+          setStatus(runStatusEl, "テストを起動中...");
+
+          const run = await fetchJson("/api/agent-runs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              environment,
+              pageTarget,
+              prompt: instruction
+            })
+          });
+
+          renderRun(run);
+          setStatus(runStatusEl, `エージェント実行を開始しました: ${run.id}`, "success");
+          startRunPolling(run.id, "agent");
+        } catch (error) {
+          setStatus(runStatusEl, error.message || String(error), "error");
+          setRunButtonState(false);
+        }
+      }
+
+      runBtn.addEventListener("click", startRun);
+      runtimeRefreshBtn.addEventListener("click", loadRuntime);
+
+      runTargetPageEl.addEventListener("blur", () => {
+        runTargetPageEl.value = normalizePageTarget(runTargetPageEl.value);
+      });
+
+      async function boot() {
+        try {
+          await loadSettingsForRun();
+          await loadRuntime();
+          if (runtimeTimer) {
+            clearInterval(runtimeTimer);
+          }
+          runtimeTimer = setInterval(loadRuntime, 4000);
+        } catch (error) {
+          setStatus(runStatusEl, error.message || String(error), "error");
+        }
+      }
+
+      boot();
+    </script>
+  </body>
+</html>

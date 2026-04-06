@@ -1,0 +1,24 @@
+{
+  "name": "ui-local-test",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UI test runner with Playwright + Ollama and browser-based settings UI",
+  "type": "commonjs",
+  "scripts": {
+    "up": "make up",
+    "up:open": "make up-open",
+    "test:ui": "node src/run-tests.js",
+    "test:ui:headed": "HEADLESS=false node src/run-tests.js",
+    "test:agent": "node src/run-agent-loop.js",
+    "settings": "node src/server.js",
+    "start:server": "node src/server.js",
+    "start": "make up",
+    "report": "playwright show-report artifacts/report/html"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.54.2"
+  }
+}
